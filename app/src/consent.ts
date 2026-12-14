@@ -1,6 +1,6 @@
 // Review this draft with IV-3/IV-4 before a human pilot; bump the version when wording changes.
-export const CONSENT_VERSION = 'ivb-consent-2026-11-26';
-export const COMPATIBLE_CONSENT_VERSIONS = [CONSENT_VERSION, 'ivb-consent-2026-11-23'] as const;
+export const CONSENT_VERSION = 'ivb-consent-2026-12-10';
+export const COMPATIBLE_CONSENT_VERSIONS = [CONSENT_VERSION, 'ivb-consent-2026-11-26', 'ivb-consent-2026-11-23'] as const;
 export const CONSENT_HTML = `
   <p>This TAIM coursework study at FEUP compares two ways of showing uncertain wind conditions. It is run by the IV-3 and IV-4 student teams.</p>
   <h2>What taking part involves</h2>

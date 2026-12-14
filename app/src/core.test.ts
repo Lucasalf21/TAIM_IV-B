@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptConsent, begin, createSession, csv, deleteLocal, exportsFor, finish, latinSquare, markResultsViewed, PROBABILITY_EPISODES,
+import {acceptConsent, AMBIGUOUS_EPISODES, begin, createSession, csv, deleteLocal, exportsFor, finish, latinSquare, markResultsViewed, PILOT_EPISODE_COUNT, PROBABILITY_EPISODES,
   recover, save, STORAGE_KEY, submit, submitDemographics, TLX, withdraw} from './core.ts';
 import type {Dataset, Session} from './core.ts';
 import {contextFor, practiceEpisode} from './chart/frame.ts';
@@ -78,6 +78,26 @@ test('pilot mode is available while study mode requires readiness', () => {
   }
   assert.equal(createSession('P01', 'IV-3', 'study', 1, data, true).mode, 'study');
   assert.throws(() => createSession('person@example.com', 'IV-3', 'simulated', 1, data, false));
+});
+test('pilot mode contains all ambiguous episodes and exactly ten measured trials', () => {
+  const ambiguous = ['E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'E13'];
+  assert.deepEqual(AMBIGUOUS_EPISODES, ambiguous);
+  assert.equal(PILOT_EPISODE_COUNT, 10);
+  const pilot = createSession('P01', 'IV-3', 'pilot', 1, data, false);
+  assert.equal(pilot.sequence.length, PILOT_EPISODE_COUNT);
+  assert.deepEqual(pilot.sequence.filter(id => ambiguous.includes(id)).sort(), ambiguous);
+  const clear = pilot.sequence.filter(id => !ambiguous.includes(id));
+  assert.equal(clear.length, 3);
+  assert.ok(clear.every(id => !ambiguous.includes(id)));
+  assert.equal(recover(JSON.stringify(pilot), data).sequence.length, 10);
+  assert.throws(() => createSession('P01', 'IV-3', 'pilot', 11, data, false), /Invalid Latin-square row/);
+  let s = acceptConsent(pilot, true);
+  for (let i = 0; i < 10; i++) {
+    s = begin(s);
+    s = submit(s, 'GO', '75', '20', 100);
+  }
+  assert.equal(s.cursor, 10);
+  assert.equal(begin(s).phase, 'questionnaire');
 });
 test('all measured trials, scheduled questions and TLX export correctly', () => {
   let s = create();

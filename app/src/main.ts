@@ -108,8 +108,17 @@ function setup() {
     </form></section>
     <div class="stack"><section class="card" aria-labelledby="saved-title"><div class="card-head"><h2 id="saved-title">Saved work</h2><span class="status${saved || session ? ' on' : ''}">${saved || session ? 'Stored locally' : 'Empty'}</span></div><p id="saved-status">${status}</p>
       <div class="actions"><button class="secondary" id="recover" ${saved ? '' : 'disabled'}>Recover saved session</button><button class="secondary" id="backup" ${saved || session ? '' : 'disabled'}>Export JSON backup</button><button class="danger" id="delete-local" ${saved || session ? '' : 'disabled'}>Delete local session</button></div></section>
-      <section class="card" aria-labelledby="settings-title"><h2 id="settings-title">Study settings</h2><dl class="settings"><dt>Trials</dt><dd>20 episodes</dd><dt>Transfer window</dt><dd>3 hours</dd><dt>Wind limit</dt><dd>5 m/s at 100 m</dd><dt>Costs</dt><dd>€5,000 cancel / €40,000 abort</dd></dl></section>
+      <section class="card" aria-labelledby="settings-title"><h2 id="settings-title">Study settings</h2><dl class="settings"><dt>Trials</dt><dd>10 pilot / 20 other</dd><dt>Transfer window</dt><dd>3 hours</dd><dt>Wind limit</dt><dd>5 m/s at 100 m</dd><dt>Costs</dt><dd>€5,000 cancel / €40,000 abort</dd></dl></section>
     </div></div>`, 'Researcher setup');
+  const modeSelect = $('#setup').querySelector<HTMLSelectElement>('select[name="mode"]')!;
+  const rowInput = $('#setup').querySelector<HTMLInputElement>('input[name="row"]')!;
+  const updateRowLimit = () => {
+    const max = modeSelect.value === 'pilot' ? 10 : 20;
+    rowInput.max = String(max);
+    if (Number(rowInput.value) > max) rowInput.value = String(max);
+  };
+  modeSelect.onchange = updateRowLimit;
+  updateRowLimit();
   $('#setup').onsubmit = event => {
     event.preventDefault();
     const form = new FormData(event.target as HTMLFormElement);
@@ -132,12 +141,13 @@ function setup() {
 function results() {
   const s = session!;
   const rows = feedbackRows(s, data);
+  const total = s.sequence.length;
   const money = (v: number) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
   const totalCost = rows.reduce((sum, r) => sum + r.cost, 0);
   shell(`<section class="page-head"><p class="eyebrow">Session complete</p><h1 tabindex="-1">Your results</h1>
-    <p class="lead">All 20 measured trials and your workload questionnaire are finished. This summary does not change your saved answers.</p></section>
+    <p class="lead">All ${total} measured trials and your workload questionnaire are finished. This summary does not change your saved answers.</p></section>
     <section class="card result-summary" aria-labelledby="cost-title"><h2 id="cost-title">Total scenario cost</h2>
-      <div class="stat-row"><p class="stat"><strong>${money(totalCost)}</strong><span>Across 20 measured trials</span></p></div>
+      <div class="stat-row"><p class="stat"><strong>${money(totalCost)}</strong><span>Across ${total} measured trials</span></p></div>
       <p>Each trial’s scenario cost depends on your choice and the recorded wind during the 3-hour transfer window (limit: 5 m/s at 100 m):</p>
       <ul class="cost-rules">
         <li><strong>€0</strong> — <strong>GO</strong> when recorded wind stayed at or below the 5 m/s limit.</li>
@@ -145,7 +155,7 @@ function results() {
         <li><strong>€40,000</strong> — <strong>GO</strong> when recorded wind was above the 5 m/s limit.</li>
       </ul>
       <p class="simulation-note">Scenario costs are fictional. Recorded outcomes are disclosed only after the questionnaire.</p></section>
-    <div class="results-table" role="region" aria-label="Per-trial results" tabindex="0"><table><caption>Your 20 measured trials, in presentation order</caption>
+    <div class="results-table" role="region" aria-label="Per-trial results" tabindex="0"><table><caption>Your ${total} measured trials, in presentation order</caption>
     <thead><tr><th scope="col">Trial</th><th scope="col">Your choice</th><th scope="col">Recorded wind</th><th scope="col">Verdict</th><th scope="col">Scenario cost</th></tr></thead>
     <tbody>${rows.map(r => `<tr><th scope="row">${r.position}</th><td class="choice-tag">${r.decision}</td><td>${r.observed ? 'Above limit' : 'At/below limit'}</td><td><span class="status${r.matchedOutcome ? ' on' : ''}">${r.matchedOutcome ? 'Matched' : 'Didn’t match'}</span></td><td>${money(r.cost)}</td></tr>`).join('')}</tbody></table></div>
     <section class="card" aria-labelledby="codes-title"><h2 id="codes-title">Your session codes</h2><dl class="codes"><dt>Participant code</dt><dd>${escape(s.participant)}</dd><dt>Session code</dt><dd>${escape(s.id)}</dd></dl>
@@ -173,7 +183,8 @@ function handoff() {
   };
 }
 function consent() {
-  shell(`<section class="reading"><div class="page-head"><p class="eyebrow">Participant information and consent</p><h1 tabindex="-1">Your choice to take part.</h1></div><div class="prose">${CONSENT_HTML}</div>
+  const consentHtml = CONSENT_HTML.replace('20 wind-transfer decisions', `${session!.sequence.length} wind-transfer decisions`);
+  shell(`<section class="reading"><div class="page-head"><p class="eyebrow">Participant information and consent</p><h1 tabindex="-1">Your choice to take part.</h1></div><div class="prose">${consentHtml}</div>
     <form id="consent" class="consent-box"><h2>Consent</h2><label class="check"><input type="checkbox" name="agree" required> I have read this information, had an opportunity to ask questions, and freely agree to participate.</label><div class="actions"><button type="submit">I agree — continue</button><button type="button" class="secondary" id="decline">I do not consent</button></div></form>
     <p class="version">Information version: ${CONSENT_VERSION}</p></section>`, 'Consent');
   $('#consent').onsubmit = event => { event.preventDefault(); action(() => acceptConsent(session!, new FormData(event.target as HTMLFormElement).get('agree') === 'on')); };
@@ -268,6 +279,7 @@ function wireExports() {
   });
 }
 function instructions() {
+  const total = session!.sequence.length;
   shell(`<section class="reading"><div class="page-head"><p class="eyebrow">Before you begin</p><h1 tabindex="-1">Would you send the crew?</h1>
     <p class="lead">You are scheduling a helicopter transfer for maintenance on an offshore wind turbine.</p></div>
     <h2>The scenario</h2>
@@ -278,8 +290,8 @@ function instructions() {
     <p>Read the distribution of possible winds, not just a central value. You can edit a response before submitting it. After submission, it is locked and you cannot go back.</p>
     ${session!.condition === 'IV-3' ? '<h2>Reading the chart</h2><p>Each box summarizes ten possible wind speeds at one time: its bottom and top are the 25th and 75th percentiles (the middle 50%), the line inside is the median, and the whiskers reach the minimum and maximum. Individual member values are not shown. Read the box at zero hours for the transfer check; earlier boxes are context.</p>' : session!.condition === 'IV-4' ? '<h2>Reading the chart</h2><p>Each dot represents one ensemble member at the midpoint of a 3-hour interval. The dots are not connected between timesteps. Read the dots at zero hours for the transfer check; earlier dots are context.</p>' : ''}
     <h2>Session outline</h2>
-    <p>Complete 20 measured trials, followed by a short workload questionnaire. Your decisions are timed from when each chart appears until you submit.</p>
-    ${session!.mode === 'simulated' ? `<p class="simulation-note">The 20 measured-trial screens draw the supplied wind episodes. These responses are for testing the interface only.</p>` : ''}
+    <p>Complete ${total} measured trials, followed by a short workload questionnaire. Your decisions are timed from when each chart appears until you submit.</p>
+    ${session!.mode === 'simulated' ? `<p class="simulation-note">The ${total} measured-trial screens draw the supplied wind episodes. These responses are for testing the interface only.</p>` : ''}
     <div class="actions"><button id="start">Begin trials</button></div></section>`, 'Instructions');
   $('#start').onclick = () => action(() => begin(session!));
 }
@@ -346,7 +358,7 @@ function trial() {
   const s = session!, item = current(s);
   const renderer = renderers[s.condition];
   const probability = PROBABILITY_EPISODES.includes(item.id);
-  const total = 20;
+  const total = s.sequence.length;
   shell(`<div class="trial-head"><div><p class="eyebrow">Measured trial</p><h1 tabindex="-1">Trial ${item.position} <span>of ${total}</span></h1><div class="progress" aria-hidden="true"><span style="width: ${(item.position - 1) / total * 100}%"></span></div></div><ul class="cost-chips" aria-label="Scenario costs"><li>Cancel <strong>€5,000</strong></li><li>Go, then abort <strong>€40,000</strong></li></ul></div>
     <section class="chart-card" aria-label="Wind chart"><div id="chart"></div>${renderer.implemented ? '' : '<p class="placeholder">Chart placeholder · wind values are not drawn</p>'}
     ${s.condition === 'IV-3' ? '<p class="chart-note">Box: middle 50% · line inside: median · whiskers: minimum–maximum. Transfer check at 0 h; shaded window: 0 to +3 h.</p>' : s.condition === 'IV-4' ? '<p class="chart-note">One dot per ensemble member at the midpoint of each 3-hour interval · dots are not connected. Transfer check at 0 h; shaded window: 0 to +3 h.</p>' : ''}</section>
@@ -407,7 +419,8 @@ function render() {
     case 'trial': trial(); break;
     case 'between': {
       const n = session.cursor;
-      shell(`<section class="reading centered"><div class="done-mark" aria-hidden="true">✓</div><p class="eyebrow">Response saved</p><h1 tabindex="-1">Ready to continue.</h1><p>${n} of 20 measured trials completed.</p><div class="progress" aria-hidden="true"><span style="width: ${n / 20 * 100}%"></span></div><div class="actions"><button id="next">${session.cursor === 20 ? 'Open questionnaire' : 'Next trial'}</button></div></section>`, 'Response saved');
+      const total = session.sequence.length;
+      shell(`<section class="reading centered"><div class="done-mark" aria-hidden="true">✓</div><p class="eyebrow">Response saved</p><h1 tabindex="-1">Ready to continue.</h1><p>${n} of ${total} measured trials completed.</p><div class="progress" aria-hidden="true"><span style="width: ${n / total * 100}%"></span></div><div class="actions"><button id="next">${session.cursor === total ? 'Open questionnaire' : 'Next trial'}</button></div></section>`, 'Response saved');
       $('#next').onclick = () => action(() => begin(session!)); break;
     }
     case 'questionnaire': questionnaire(); break;

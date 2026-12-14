@@ -9,9 +9,9 @@ import {acceptConsent, begin, createSession, exportsFor, finish, submit, TLX, wi
 import type {Dataset, Questionnaire} from './core.ts';
 import {feedbackRows, readOutcomeFeedback} from './feedback.ts';
 const data = JSON.parse(readFileSync(new URL('./generated/stimuli.json', import.meta.url), 'utf8')) as Dataset;
-function complete() {
-  let s = acceptConsent(createSession('FEEDBACK-TEST', 'IV-3', 'simulated', 1, data, false), true);
-  for (let i = 0; i < 20; i++) {
+function complete(mode: 'simulated' | 'pilot' = 'simulated') {
+  let s = acceptConsent(createSession('FEEDBACK-TEST', 'IV-3', mode, 1, data, false), true);
+  for (let i = 0; i < s.sequence.length; i++) {
     s = begin(s); s = submit(s, 'GO', '75', '20', 100);
   }
   s = begin(s);
@@ -33,6 +33,12 @@ test('decision feedback uses presentation order, all members, and the 12.5% cost
   assert.equal(unluckyGo.cost, 40000);
   assert.equal(rows.filter(r => r.matchedOutcome).length, 13);
   assert.equal(rows.reduce((total, row) => total + row.cost!, 0), 280000);
+});
+test('pilot feedback covers the ten-episode pilot sequence', () => {
+  const s = complete('pilot'), rows = feedbackRows(s, data);
+  assert.equal(rows.length, 10);
+  assert.deepEqual(rows.map(r => r.episode), s.sequence);
+  assert.equal(rows.filter(r => r.episode >= 'E07' && r.episode <= 'E13').length, 7);
 });
 test('recorded outcomes must be binary before calculating agreement or cost', () => {
   const invalid = structuredClone(data);

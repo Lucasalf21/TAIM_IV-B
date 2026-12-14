@@ -9,6 +9,9 @@ export interface Dataset {version: string; threshold: number; windowHours: numbe
 export const PROTOCOL = 'ivb-template-4';
 export const STORAGE_KEY = 'taim-ivb-session-v1';
 export const PROBABILITY_EPISODES = ['E01', 'E07', 'E10', 'E13', 'E16'];
+export const AMBIGUOUS_EPISODES = ['E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'E13'];
+export const PILOT_EPISODE_COUNT = 10;
+export const PILOT_CLEAR_EPISODE_COUNT = 3;
 export const TLX = ['mental', 'physical', 'temporal', 'performance', 'effort', 'frustration'] as const;
 export type Questionnaire = Record<typeof TLX[number], number> & {comments: string};
 export interface Demographics {
@@ -34,6 +37,29 @@ export interface Session {
   withdrawn?: string;
 }
 
+function episodeIdsForMode(mode: Mode, data: Dataset, sequence?: string[]): string[] {
+  if (mode === 'pilot') {
+    const available = new Set(data.episodes.map(e => e.id));
+    if (AMBIGUOUS_EPISODES.some(id => !available.has(id))) throw Error('The pilot ambiguous episode set is missing from the dataset.');
+    if (sequence) {
+      const selected = new Set(sequence);
+      const clear = data.episodes.map(e => e.id).filter(id => selected.has(id) && !AMBIGUOUS_EPISODES.includes(id));
+      if (sequence.length !== PILOT_EPISODE_COUNT || selected.size !== PILOT_EPISODE_COUNT ||
+        clear.length !== PILOT_CLEAR_EPISODE_COUNT || AMBIGUOUS_EPISODES.some(id => !selected.has(id)) ||
+        sequence.some(id => !available.has(id))) throw Error('The saved pilot episode set is invalid.');
+      return [...AMBIGUOUS_EPISODES, ...clear];
+    }
+    const clear = data.episodes.map(e => e.id).filter(id => !AMBIGUOUS_EPISODES.includes(id));
+    if (clear.length < PILOT_CLEAR_EPISODE_COUNT) throw Error('The pilot clear episode set is missing from the dataset.');
+    for (let i = clear.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [clear[i], clear[j]] = [clear[j], clear[i]];
+    }
+    return [...AMBIGUOUS_EPISODES, ...clear.slice(0, PILOT_CLEAR_EPISODE_COUNT)];
+  }
+  return data.episodes.map(e => e.id);
+}
+
 export function latinSquare(ids: string[], row: number): string[] {
   if (ids.length % 2 || !Number.isInteger(row) || row < 1 || row > ids.length) throw Error('Invalid Latin-square row.');
   const n = ids.length;
@@ -44,8 +70,9 @@ export function createSession(participant: string, condition: Condition, mode: M
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(participant)) throw Error('Use an anonymous ID: 1–32 letters, numbers, underscores or hyphens.');
   if (!['IV-3', 'IV-4'].includes(condition) || !['simulated', 'pilot', 'study'].includes(mode)) throw Error('Invalid session setup.');
   if (mode === 'study' && !readyForStudy) throw Error('Real study sessions remain blocked pending pilot review.');
+  const ids = episodeIdsForMode(mode, data);
   return {schema: 1, protocol: PROTOCOL, dataset: data.version, id: crypto.randomUUID(), participant,
-    condition, mode, orderRow, sequence: latinSquare(data.episodes.map(e => e.id), orderRow),
+    condition, mode, orderRow, sequence: latinSquare(ids, orderRow),
     created: new Date().toISOString(), phase: 'consent', cursor: 0, attempts: []};
 }
 export function acceptConsent(s: Session, agreed: boolean): Session {
@@ -81,7 +108,7 @@ export function begin(s: Session): Session {
   if (!hasAcceptedConsent(s)) throw Error('Consent is required before any trial.');
   if (!['instructions', 'between', 'demographics'].includes(s.phase)) throw Error('Cannot begin a trial now.');
   const next = structuredClone(s);
-  if (next.cursor === 20) { next.phase = 'questionnaire'; return next; }
+  if (next.cursor === next.sequence.length) { next.phase = 'questionnaire'; return next; }
   const item = current(next);
   const previous = next.attempts.filter(a => a.episode === item.id);
   next.attempts.push({episode: item.id, practice: item.practice, position: item.position,
@@ -143,8 +170,9 @@ export function recover(text: string, data: Dataset): Session {
     !/^[A-Za-z0-9_-]{1,32}$/.test(s.participant) || !['IV-3', 'IV-4'].includes(s.condition) ||
     !['simulated', 'pilot', 'study'].includes(s.mode) ||
     !['consent', 'demographics', 'instructions', 'trial', 'between', 'questionnaire', 'complete', 'declined', 'withdrawn'].includes(s.phase) ||
-    !Number.isInteger(s.cursor) || s.cursor < 0 || s.cursor > 20 || !Array.isArray(s.attempts) ||
-    JSON.stringify(s.sequence) !== JSON.stringify(latinSquare(data.episodes.map(e => e.id), s.orderRow))) {
+    !Number.isInteger(s.cursor) || s.cursor < 0 || !Array.isArray(s.sequence) ||
+    s.cursor > s.sequence.length || !Array.isArray(s.attempts) ||
+    JSON.stringify(s.sequence) !== JSON.stringify(latinSquare(episodeIdsForMode(s.mode, data, s.sequence), s.orderRow))) {
     throw Error('Saved session is incompatible or damaged. Export its backup before starting again.');
   }
   const stopped = ['withdrawn', 'declined'].includes(s.phase);
@@ -179,8 +207,8 @@ export function recover(text: string, data: Dataset): Session {
   if (completed !== s.cursor ||
     ((['demographics', 'instructions'].includes(s.phase)) && s.cursor !== 0) ||
     (s.phase === 'between' && s.cursor < 1) ||
-    (['questionnaire', 'complete'].includes(s.phase) && s.cursor !== 20) ||
-    (s.phase === 'trial' && s.cursor === 20)) throw Error('Saved trial history is inconsistent.');
+    (['questionnaire', 'complete'].includes(s.phase) && s.cursor !== s.sequence.length) ||
+    (s.phase === 'trial' && s.cursor === s.sequence.length)) throw Error('Saved trial history is inconsistent.');
   if (s.resultsViewed !== undefined && s.resultsViewed !== true) {
     throw Error('Saved completion state is incompatible or damaged.');
   }
