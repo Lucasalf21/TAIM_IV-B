@@ -10,6 +10,8 @@ export const PROTOCOL = 'ivb-template-4';
 export const STORAGE_KEY = 'taim-ivb-session-v1';
 export const PROBABILITY_EPISODES = ['E01', 'E07', 'E10', 'E13', 'E16'];
 export const AMBIGUOUS_EPISODES = ['E07', 'E08', 'E09', 'E10', 'E11', 'E12', 'E13'];
+const STUDY_EPISODES = [...AMBIGUOUS_EPISODES, 'E01', 'E02', 'E16'];
+export const STUDY_EPISODE_COUNT = STUDY_EPISODES.length;
 export const PILOT_EPISODE_COUNT = 10;
 export const PILOT_CLEAR_EPISODE_COUNT = 3;
 export const TLX = ['mental', 'physical', 'temporal', 'performance', 'effort', 'frustration'] as const;
@@ -37,7 +39,12 @@ export interface Session {
   withdrawn?: string;
 }
 
-function episodeIdsForMode(mode: Mode, data: Dataset, sequence?: string[]): string[] {
+function episodeIdsForMode(mode: Mode, data: Dataset, orderRow: number, sequence?: string[]): string[] {
+  const allIds = data.episodes.map(episode => episode.id);
+  if (mode === 'study' && sequence?.length !== allIds.length) {
+    if (STUDY_EPISODES.some(id => !allIds.includes(id))) throw Error('The study episode set is missing from the dataset.');
+    return STUDY_EPISODES;
+  }
   if (mode === 'pilot') {
     const available = new Set(data.episodes.map(e => e.id));
     if (AMBIGUOUS_EPISODES.some(id => !available.has(id))) throw Error('The pilot ambiguous episode set is missing from the dataset.');
@@ -47,7 +54,9 @@ function episodeIdsForMode(mode: Mode, data: Dataset, sequence?: string[]): stri
       if (sequence.length !== PILOT_EPISODE_COUNT || selected.size !== PILOT_EPISODE_COUNT ||
         clear.length !== PILOT_CLEAR_EPISODE_COUNT || AMBIGUOUS_EPISODES.some(id => !selected.has(id)) ||
         sequence.some(id => !available.has(id))) throw Error('The saved pilot episode set is invalid.');
-      return [...AMBIGUOUS_EPISODES, ...clear];
+      // Restore the original order of the randomly selected clear episodes.
+      const positions = latinSquare(Array.from({length: PILOT_EPISODE_COUNT}, (_, i) => i), orderRow);
+      return [...AMBIGUOUS_EPISODES, ...clear.map((_, i) => sequence[positions.indexOf(AMBIGUOUS_EPISODES.length + i)])];
     }
     const clear = data.episodes.map(e => e.id).filter(id => !AMBIGUOUS_EPISODES.includes(id));
     if (clear.length < PILOT_CLEAR_EPISODE_COUNT) throw Error('The pilot clear episode set is missing from the dataset.');
@@ -57,10 +66,10 @@ function episodeIdsForMode(mode: Mode, data: Dataset, sequence?: string[]): stri
     }
     return [...AMBIGUOUS_EPISODES, ...clear.slice(0, PILOT_CLEAR_EPISODE_COUNT)];
   }
-  return data.episodes.map(e => e.id);
+  return allIds;
 }
 
-export function latinSquare(ids: string[], row: number): string[] {
+export function latinSquare<T>(ids: T[], row: number): T[] {
   if (ids.length % 2 || !Number.isInteger(row) || row < 1 || row > ids.length) throw Error('Invalid Latin-square row.');
   const n = ids.length;
   return Array.from({length: n}, (_, i) => ids[((i % 2 ? n - (i + 1) / 2 : i / 2) + row - 1) % n]);
@@ -70,7 +79,7 @@ export function createSession(participant: string, condition: Condition, mode: M
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(participant)) throw Error('Use an anonymous ID: 1–32 letters, numbers, underscores or hyphens.');
   if (!['IV-3', 'IV-4'].includes(condition) || !['simulated', 'pilot', 'study'].includes(mode)) throw Error('Invalid session setup.');
   if (mode === 'study' && !readyForStudy) throw Error('Real study sessions remain blocked pending pilot review.');
-  const ids = episodeIdsForMode(mode, data);
+  const ids = episodeIdsForMode(mode, data, orderRow);
   return {schema: 1, protocol: PROTOCOL, dataset: data.version, id: crypto.randomUUID(), participant,
     condition, mode, orderRow, sequence: latinSquare(ids, orderRow),
     created: new Date().toISOString(), phase: 'consent', cursor: 0, attempts: []};
@@ -172,7 +181,7 @@ export function recover(text: string, data: Dataset): Session {
     !['consent', 'demographics', 'instructions', 'trial', 'between', 'questionnaire', 'complete', 'declined', 'withdrawn'].includes(s.phase) ||
     !Number.isInteger(s.cursor) || s.cursor < 0 || !Array.isArray(s.sequence) ||
     s.cursor > s.sequence.length || !Array.isArray(s.attempts) ||
-    JSON.stringify(s.sequence) !== JSON.stringify(latinSquare(episodeIdsForMode(s.mode, data, s.sequence), s.orderRow))) {
+    JSON.stringify(s.sequence) !== JSON.stringify(latinSquare(episodeIdsForMode(s.mode, data, s.orderRow, s.sequence), s.orderRow))) {
     throw Error('Saved session is incompatible or damaged. Export its backup before starting again.');
   }
   const stopped = ['withdrawn', 'declined'].includes(s.phase);

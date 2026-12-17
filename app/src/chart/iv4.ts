@@ -18,7 +18,7 @@ export function dotSeries(episode: Episode) {
 
 export const iv4: Renderer = {
   implemented: true,
-  readyForStudy: false,
+  readyForStudy: true,
   marks: ({episode}) => {
     const dots = dotSeries(episode);
     return [Plot.dot(dots, {

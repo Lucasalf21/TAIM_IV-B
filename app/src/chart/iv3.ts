@@ -20,7 +20,7 @@ export function boxSummaries(episode: Episode) {
 
 export const iv3: Renderer = {
   implemented: true,
-  readyForStudy: false,
+  readyForStudy: true,
   marks: ({episode}) => {
     const boxes = boxSummaries(episode);
     // Explicit marks preserve min–max whiskers without Plot's default outlier convention.

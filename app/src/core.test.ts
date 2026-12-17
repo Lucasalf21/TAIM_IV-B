@@ -76,7 +76,14 @@ test('pilot mode is available while study mode requires readiness', () => {
     assert.match(exportsFor(pilot).session, /"pilot"/);
     assert.throws(() => createSession('P01', condition, 'study', 1, data, false), /Real study sessions remain blocked/);
   }
-  assert.equal(createSession('P01', 'IV-3', 'study', 1, data, true).mode, 'study');
+  const study = createSession('P01', 'IV-3', 'study', 10, data, true);
+  assert.equal(study.mode, 'study');
+  assert.equal(study.sequence.length, 10);
+  assert.deepEqual(study.sequence, createSession('P01', 'IV-4', 'study', 10, data, true).sequence);
+  assert.deepEqual(recover(JSON.stringify(study), data).sequence, study.sequence);
+  assert.throws(() => createSession('P01', 'IV-3', 'study', 11, data, true), /Invalid Latin-square row/);
+  const previousStudy = {...unconsented(), mode: 'study'};
+  assert.equal(recover(JSON.stringify(previousStudy), data).sequence.length, 20);
   assert.throws(() => createSession('person@example.com', 'IV-3', 'simulated', 1, data, false));
 });
 test('pilot mode contains all ambiguous episodes and exactly ten measured trials', () => {
@@ -89,7 +96,8 @@ test('pilot mode contains all ambiguous episodes and exactly ten measured trials
   const clear = pilot.sequence.filter(id => !ambiguous.includes(id));
   assert.equal(clear.length, 3);
   assert.ok(clear.every(id => !ambiguous.includes(id)));
-  assert.equal(recover(JSON.stringify(pilot), data).sequence.length, 10);
+  const shuffledClear = latinSquare([...ambiguous, ...clear.toSorted().reverse()], 3);
+  assert.deepEqual(recover(JSON.stringify({...pilot, orderRow: 3, sequence: shuffledClear}), data).sequence, shuffledClear);
   assert.throws(() => createSession('P01', 'IV-3', 'pilot', 11, data, false), /Invalid Latin-square row/);
   let s = acceptConsent(pilot, true);
   for (let i = 0; i < 10; i++) {

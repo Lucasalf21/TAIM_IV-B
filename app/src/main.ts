@@ -1,7 +1,7 @@
 import './style.css';
 import source from './generated/stimuli.json';
-import {acceptConsent, begin, createSession, current, deleteLocal, exportsFor, finish, markResultsViewed, parseRating, PROBABILITY_EPISODES,
-  recover, save, STORAGE_KEY, submit, submitDemographics, TLX, withdraw} from './core.ts';
+import {acceptConsent, begin, createSession, current, deleteLocal, exportsFor, finish, markResultsViewed, parseRating, PILOT_EPISODE_COUNT, PROBABILITY_EPISODES,
+  recover, save, STORAGE_KEY, STUDY_EPISODE_COUNT, submit, submitDemographics, TLX, withdraw} from './core.ts';
 import {CONSENT_HTML, CONSENT_VERSION} from './consent.ts';
 import type {Condition, Dataset, Demographics, Mode, Questionnaire, Session} from './core.ts';
 import {contextFor, renderFrame} from './chart/frame.ts';
@@ -101,19 +101,20 @@ function setup() {
       <label>Anonymous participant ID<input name="participant" required pattern="(?:[A-Za-z0-9_]|-){1,32}" maxlength="32" placeholder="For example, P01" autocomplete="off"></label>
       <div class="fields"><label>Condition<select name="condition"><option>IV-3</option><option>IV-4</option></select></label>
       <label>Order row<input name="row" type="number" min="1" max="20" step="1" value="1" required></label></div>
-      <label>Session mode<select name="mode"><option value="simulated">Simulated walkthrough</option><option value="pilot">Real pilot</option><option value="study">Real study (blocked)</option></select></label>
+      <label>Session mode<select name="mode"><option value="simulated">Simulated walkthrough</option><option value="pilot">Real pilot</option><option value="study">Real study</option></select></label>
       <p class="hint">IV-3 draws box plots and IV-4 draws unconnected member dots from the supplied data. Use matching order rows across conditions.</p>
       <label class="check"><input name="replace" type="checkbox" ${saved || session ? 'required' : ''}> I have exported any previous session before replacing it.</label>
       <div class="actions"><button type="submit">Start session</button></div>
     </form></section>
     <div class="stack"><section class="card" aria-labelledby="saved-title"><div class="card-head"><h2 id="saved-title">Saved work</h2><span class="status${saved || session ? ' on' : ''}">${saved || session ? 'Stored locally' : 'Empty'}</span></div><p id="saved-status">${status}</p>
       <div class="actions"><button class="secondary" id="recover" ${saved ? '' : 'disabled'}>Recover saved session</button><button class="secondary" id="backup" ${saved || session ? '' : 'disabled'}>Export JSON backup</button><button class="danger" id="delete-local" ${saved || session ? '' : 'disabled'}>Delete local session</button></div></section>
-      <section class="card" aria-labelledby="settings-title"><h2 id="settings-title">Study settings</h2><dl class="settings"><dt>Trials</dt><dd>10 pilot / 20 other</dd><dt>Transfer window</dt><dd>3 hours</dd><dt>Wind limit</dt><dd>5 m/s at 100 m</dd><dt>Costs</dt><dd>€5,000 cancel / €40,000 abort</dd></dl></section>
+      <section class="card" aria-labelledby="settings-title"><h2 id="settings-title">Study settings</h2><dl class="settings"><dt>Trials</dt><dd>10 study or pilot / 20 simulated</dd><dt>Transfer window</dt><dd>3 hours</dd><dt>Wind limit</dt><dd>5 m/s at 100 m</dd><dt>Costs</dt><dd>€5,000 cancel / €40,000 abort</dd></dl></section>
     </div></div>`, 'Researcher setup');
   const modeSelect = $('#setup').querySelector<HTMLSelectElement>('select[name="mode"]')!;
   const rowInput = $('#setup').querySelector<HTMLInputElement>('input[name="row"]')!;
   const updateRowLimit = () => {
-    const max = modeSelect.value === 'pilot' ? 10 : 20;
+    const max = modeSelect.value === 'simulated' ? data.episodes.length
+      : modeSelect.value === 'pilot' ? PILOT_EPISODE_COUNT : STUDY_EPISODE_COUNT;
     rowInput.max = String(max);
     if (Number(rowInput.value) > max) rowInput.value = String(max);
   };

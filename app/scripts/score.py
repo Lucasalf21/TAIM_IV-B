@@ -8,13 +8,14 @@ from pathlib import Path
 from datetime import datetime
 
 APP = Path(__file__).resolve().parents[1]
+ACCEPTED_CONSENT_VERSIONS = {'ivb-consent-2026-11-26', 'ivb-consent-2026-12-10'}
 
 
 def validate_session(row):
     if row['phase'] != 'complete' or row['session_phase'] != 'complete' or row['withdrawn_at']:
         raise ValueError('Session is incomplete, declined or withdrawn; do not score its exports.')
-    if row['consent_version'] != 'ivb-consent-2026-11-26' or not row['consent_at']:
-        raise ValueError('Session does not have current recorded consent.')
+    if row['consent_version'] not in ACCEPTED_CONSENT_VERSIONS or not row['consent_at']:
+        raise ValueError('Session does not have a supported version of recorded consent.')
     datetime.fromisoformat(row['consent_at'].replace('Z', '+00:00'))
 
 
@@ -47,8 +48,10 @@ def score(row, truth):
 def make_debrief(rows, metadata):
     sequence = metadata['sequence'].split('|')
     by_episode = {r['episode']: r for r in rows}
-    if len(sequence) != 20 or len(set(sequence)) != 20 or len(rows) != 20 or set(sequence) != set(by_episode):
-        raise ValueError('Debrief requires all 20 measured trials matching the session sequence.')
+    count = len(sequence)
+    supported_counts = (20,) if metadata['mode'] == 'simulated' else (10, 20)
+    if count not in supported_counts or len(set(sequence)) != count or len(rows) != count or set(sequence) != set(by_episode):
+        raise ValueError('Debrief requires all measured trials matching the session sequence.')
     return {'schema': 1, 'sessionId': metadata['session_id'], 'dataset': metadata['dataset_version'],
             'protocol': metadata['protocol'], 'condition': metadata['condition'], 'mode': metadata['mode'],
             'trials': [{'episode': id, 'decision': by_episode[id]['decision'],

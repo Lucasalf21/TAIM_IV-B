@@ -38,7 +38,7 @@ test('every real episode has one ordered summary per actual timestep', () => {
   assert.deepEqual(xDomainFor(e13), [-48, 3]);
   assert.deepEqual(xDomainFor(e19), [-48, 3]);
 });
-test('invalid member alignment rejected, rendering availability is separate from study readiness', () => {
+test('both study renderers are enabled and reject invalid member alignment', () => {
   const episode = {id: 'test-invalid', hours: [-3, 0], windowStart: 1, observed: 0 as const,
     members: [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15, 16], [2, 3], [4, 5]]};
   assert.throws(() => boxSummaries({...episode, members: episode.members.slice(1)}));
@@ -47,9 +47,9 @@ test('invalid member alignment rejected, rendering availability is separate from
   const nonfinite = structuredClone(episode); nonfinite.members[0][0] = NaN;
   assert.throws(() => boxSummaries(nonfinite));
   assert.equal(iv3.implemented, true);
-  assert.equal(iv3.readyForStudy, false);
+  assert.equal(iv3.readyForStudy, true);
   assert.equal(iv4.implemented, true);
-  assert.equal(iv4.readyForStudy, false);
+  assert.equal(iv4.readyForStudy, true);
   assert.deepEqual(xTicks(), [-48, -36, -24, -12, 0, 3]);
   const dots = dotSeries(episode);
   assert.equal(dots.length, episode.members.length * episode.hours.length);

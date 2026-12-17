@@ -9,8 +9,8 @@ import {acceptConsent, begin, createSession, exportsFor, finish, submit, TLX, wi
 import type {Dataset, Questionnaire} from './core.ts';
 import {feedbackRows, readOutcomeFeedback} from './feedback.ts';
 const data = JSON.parse(readFileSync(new URL('./generated/stimuli.json', import.meta.url), 'utf8')) as Dataset;
-function complete(mode: 'simulated' | 'pilot' = 'simulated') {
-  let s = acceptConsent(createSession('FEEDBACK-TEST', 'IV-3', mode, 1, data, false), true);
+function complete(mode: 'simulated' | 'pilot' | 'study' = 'simulated') {
+  let s = acceptConsent(createSession('FEEDBACK-TEST', 'IV-3', mode, 1, data, mode === 'study'), true);
   for (let i = 0; i < s.sequence.length; i++) {
     s = begin(s); s = submit(s, 'GO', '75', '20', 100);
   }
@@ -73,17 +73,18 @@ test('no feedback before questionnaire completion or after withdrawal', () => {
 test('real scorer output loads into feedback with consistent totals and no overwritten outputs', () => {
   const folder = mkdtempSync(join(tmpdir(), 'taim-feedback-'));
   try {
-    const s = complete(), exported = exportsFor(s);
+    const s = complete('study'), exported = exportsFor(s);
     const trials = join(folder, 'trials.csv'), session = join(folder, 'session.csv'), scored = join(folder, 'scored.csv');
     writeFileSync(trials, exported.trials); writeFileSync(session, exported.session);
     const script = fileURLToPath(new URL('../scripts/score.py', import.meta.url));
-    const args = [script, trials, scored, '--session', session, '--allow-simulated'];
+    const args = [script, trials, scored, '--session', session];
     execFileSync('python3', args);
     const loaded = readOutcomeFeedback(readFileSync(join(folder, 'scored.debrief.json'), 'utf8'), s, data);
     const rows = feedbackRows(s, data, loaded);
-    assert.equal(rows.filter(r => r.goodDecision).length, 9);
-    assert.equal(rows.filter(r => r.matchedOutcome).length, 13);
-    assert.equal(rows.reduce((n, r) => n + r.cost!, 0), 280000);
+    assert.equal(rows.length, 10);
+    assert.equal(rows.filter(r => r.goodDecision).length, 5);
+    assert.equal(rows.filter(r => r.matchedOutcome).length, 7);
+    assert.equal(rows.reduce((n, r) => n + r.cost!, 0), 120000);
     assert.throws(() => execFileSync('python3', args, {stdio: 'pipe'}));
   } finally { rmSync(folder, {recursive: true, force: true}); }
 });

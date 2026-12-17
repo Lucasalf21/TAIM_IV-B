@@ -1,8 +1,8 @@
 # IV-B shared experiment template
 
 English-only, supervised browser experiment shared by IV-3 (box-plot series) and IV-4
-(unconnected dot series). Both encodings are available for **Simulated walkthrough**
-and **Real pilot**. **Real study** remains gated by each renderer's `readyForStudy` flag.
+(unconnected dot series). Both encodings are available for **Simulated walkthrough**,
+**Real pilot**, and **Real study**.
 
 ## Run locally
 
@@ -30,14 +30,15 @@ Run one tab and one session at a time; do not use private browsing for data coll
 ## Researcher procedure
 
 1. Enter an anonymous ID (e.g. `P01`), condition and order row. Do not enter names.
-2. Select **Real pilot** for supervised pilot sessions or **Simulated walkthrough**
-   for software verification. Setup does not expose a condition switch during trials.
-3. Hand over the laptop. Mandatory information/consent precedes instructions and 20 trials. No checkbox is preselected; declining is terminal.
+2. Select **Real study** for the main experiment, **Real pilot** for pilot sessions,
+   or **Simulated walkthrough** for software verification.
+3. Hand over the laptop. Consent precedes instructions and the trials. The study
+   and pilot each have 10 trials. The simulated walkthrough has 20.
 4. Each trial requires GO/CANCEL and confidence 50–100%, with no default. Five
    episodes also require probability 0–100%, with no default. Use the slider or
    enter a whole number in the adjacent field.
 5. Submission locks the response. The next trial starts only when requested.
-6. After trial 20, complete the six Raw NASA-TLX dimensions and optional comments to view the results page.
+6. After the last trial, complete the six Raw NASA-TLX dimensions and optional comments to view the results page.
 7. Once the participant finishes viewing results, click **Done viewing results** to open the **Facilitator handoff** screen.
 8. Download **all three CSVs separately** (`Session CSV`, `Trials CSV`, `Questionnaire CSV`) and verify the downloaded files before clicking **Start next session**.
 
@@ -59,14 +60,14 @@ raw backup from **Session setup**; do not overwrite it without review.
 
 - Costs: CANCEL €5,000; GO then abort €40,000; successful GO €0.
 - Limit: wind **strictly greater than 5 m/s at 100 m**, within the 3-hour window.
-- Same 20 source episodes and datasets for both conditions.
+- Both study conditions use the same ten episodes from the 20-episode source dataset.
+  The study uses E07–E13 and three clear episodes, E01, E02, and E16.
 - No feedback during measured trials, no return to submitted responses.
 - Probability questions: E01 (0%), E07 (10%), E10 (20%), E13 (30%), E16 (100%).
   These fixed identifiers are used internally and in researcher exports, not shown to
   participants. Their selection is by difficulty, not presentation position.
-- A 20-row even balanced Latin square controls episode order. Assign the same 10
-  distinct rows across conditions for 10 participants each; not every position can be
-  fully balanced with only 10 people. The full 20-row square balances directed adjacency.
+- A 10-row balanced Latin square controls study episode order. Assign the same
+  10 distinct rows across conditions for 10 participants each.
 - Timer begins after chart insertion and two animation frames, and stops on valid
   submission, before saving. It includes all responses, including probability questions,
   but excludes the subsequent Next screen. Never compare probability-question trial
@@ -108,14 +109,10 @@ ticks (-48, -36, -24, -12, 0, +3). The boundary box at -48 h is clipped at the l
 legend explain the encoding. The transfer-time box is at 0 h; the 0–3 h shading
 indicates duration, not extra interpolated samples.
 
-Implemented encodings render in simulated mode too. `implemented` controls actual
-chart availability; `readyForStudy` remains false until the main-study readiness
-review. Select IV-3 or IV-4 + Simulated walkthrough to inspect all 20 actual episodes. Simulation exports remain marked and rejected by the scorer by default.
+Implemented encodings render in simulated mode too. Both renderers have
+`readyForStudy` enabled. Select IV-3 or IV-4 + Simulated walkthrough to inspect
+all 20 actual episodes. The scorer rejects simulation exports by default.
 IV-4 renders ten unconnected ensemble-member dots at each timestep in the shared app.
-
-Review the implementation and agreed protocol with IV-4 for the two-person pilot.
-Correct any pilot issues and freeze the study build before enabling **Real study**
-and starting main-study recruitment.
 
 ## Data boundary and provenance
 
@@ -140,7 +137,7 @@ mode is for implementation, not collecting study data.
 
 ### End-of-session feedback
 
-After all 20 trials and the workload questionnaire, the participant sees their total
+After all assigned trials and the workload questionnaire, the participant sees their total
 scenario cost and a per-trial table with their choice, recorded wind, and scenario
 cost. The page uses the prepared episode data directly. The offline scorer still
 calculates expected-cost agreement and agreement with recorded weather separately.
@@ -160,7 +157,7 @@ python3 scripts/score.py /path/to/trials.csv /path/to/new-scored.csv --session /
 
 Scoring rejects simulation by default and refuses to overwrite an existing output.
 Both the scored CSV and its `.debrief.json` must have fresh filenames. Complete scoring
-requires all 20 measured responses matching the session's stored episode sequence.
+requires all measured responses matching the session's stored episode sequence.
 The latest session CSV is mandatory: it must be complete, have current recorded consent,
 and not be withdrawn. Every trial's session metadata must match it. Partial exports
 remain available for recovery/audit but cannot enter the scorer. Never supply an older
