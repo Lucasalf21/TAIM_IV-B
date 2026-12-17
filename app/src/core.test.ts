@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {strFromU8, unzipSync} from 'fflate';
 import {acceptConsent, AMBIGUOUS_EPISODES, begin, createSession, csv, deleteLocal, exportsFor, finish, latinSquare, markResultsViewed, PILOT_EPISODE_COUNT, PROBABILITY_EPISODES,
   recover, save, STORAGE_KEY, submit, submitDemographics, TLX, withdraw} from './core.ts';
 import type {Dataset, Session} from './core.ts';
 import {contextFor, practiceEpisode} from './chart/frame.ts';
 import {readFileSync} from 'node:fs';
+import {archiveSessionCsvs} from './session-archive.ts';
 const data: Dataset = {version: 'test', threshold: 5, windowHours: 3,
   episodes: Array.from({length: 20}, (_, i) => ({id: `E${String(i + 1).padStart(2, '0')}`, hours: [0], members: [], windowStart: 0, observed: 0 as const}))};
 const unconsented = () => createSession('P01', 'IV-3', 'simulated', 1, data, false);
@@ -250,6 +252,16 @@ test('resultsViewed gate requires complete state, preserves CSV phase, and recov
   assert.match(exported.session, /,"complete",/);
   assert.match(exported.trials, /,"complete",/);
   assert.match(exported.questionnaire, /,"complete",/);
+  const folder = `${handoffReady.mode}-${handoffReady.participant}-${handoffReady.id}`;
+  const archive = archiveSessionCsvs(handoffReady);
+  assert.equal(archive.name, `${folder}.zip`);
+  const files = unzipSync(archive.bytes);
+  assert.deepEqual(Object.keys(files).filter(name => !name.endsWith('/')), [
+    `${folder}/session.csv`, `${folder}/trials.csv`, `${folder}/questionnaire.csv`
+  ]);
+  for (const [kind, csvText] of Object.entries(exported)) {
+    assert.equal(strFromU8(files[`${folder}/${kind}.csv`]), csvText);
+  }
 
   assert.throws(() => recover(JSON.stringify({...completed, resultsViewed: false}), data));
   assert.throws(() => recover(JSON.stringify({...completed, resultsViewed: 'yes'}), data));

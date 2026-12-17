@@ -8,6 +8,7 @@ import {contextFor, renderFrame} from './chart/frame.ts';
 import {iv3} from './chart/iv3.ts';
 import {iv4} from './chart/iv4.ts';
 import {feedbackRows} from './feedback.ts';
+import {archiveSessionCsvs} from './session-archive.ts';
 
 const data: Dataset = source;
 const renderers = { 'IV-3': iv3, 'IV-4': iv4 };
@@ -47,8 +48,8 @@ function action(fn: () => Session, showParticipant = false) {
   try { if (commit(fn())) { if (showParticipant) researcher = false; render(); } } catch (e) { notice((e as Error).message); }
   finally { busy = false; }
 }
-function download(name: string, text: string, type = 'text/csv;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function download(name: string, content: BlobPart, type = 'text/csv;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -168,9 +169,9 @@ function handoff() {
     <p class="lead">Participant <strong>${escape(s.participant)}</strong> has finished viewing results. This screen is for the supervising facilitator only.</p></div>
     <div class="stack">
       <section class="card" aria-labelledby="exports-title"><h2 id="exports-title">Researcher exports</h2>
-        <p class="hint">Export all three CSV files separately, then verify in your downloads folder that all three files exist and are non-empty before replacing this session.</p>
+        <p class="hint">Download a ZIP containing all three CSVs in a folder named with the participant and session codes.</p>
         <p class="callout"><strong>Verify all three downloaded CSVs before starting the next session.</strong> This completed session remains stored in browser storage until the next session is saved.</p>
-        <div class="actions"><button class="secondary" data-export="session">Session CSV</button><button class="secondary" data-export="trials">Trials CSV</button><button class="secondary" data-export="questionnaire">Questionnaire CSV</button></div>
+        <div class="actions"><button id="export-all" type="button">Download all CSVs</button><button class="secondary" data-export="session">Session CSV</button><button class="secondary" data-export="trials">Trials CSV</button><button class="secondary" data-export="questionnaire">Questionnaire CSV</button></div>
       </section>
       <section class="card" aria-labelledby="handoff-codes-title"><h2 id="handoff-codes-title">Completed session</h2>
         <dl class="codes"><dt>Participant code</dt><dd>${escape(s.participant)}</dd><dt>Session code</dt><dd>${escape(s.id)}</dd><dt>Condition</dt><dd>${escape(s.condition)}</dd><dt>Mode</dt><dd>${escape(s.mode)}</dd></dl>
@@ -178,6 +179,14 @@ function handoff() {
       </section>
     </div></section>`, 'Facilitator handoff');
   wireExports();
+  $('#export-all').onclick = () => {
+    try {
+      const {name, bytes} = archiveSessionCsvs(s);
+      download(name, bytes, 'application/zip');
+    } catch (error) {
+      notice(`Could not create the ZIP. ${(error as Error).message}`);
+    }
+  };
   $('#start-next').onclick = () => {
     researcher = true;
     render();

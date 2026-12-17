@@ -40,7 +40,9 @@ Run one tab and one session at a time; do not use private browsing for data coll
 5. Submission locks the response. The next trial starts only when requested.
 6. After the last trial, complete the six Raw NASA-TLX dimensions and optional comments to view the results page.
 7. Once the participant finishes viewing results, click **Done viewing results** to open the **Facilitator handoff** screen.
-8. Download **all three CSVs separately** (`Session CSV`, `Trials CSV`, `Questionnaire CSV`) and verify the downloaded files before clicking **Start next session**.
+8. Click **Download all CSVs**. Open the ZIP and verify `session.csv`, `trials.csv`,
+   and `questionnaire.csv` in the folder named with the session mode, participant
+   code, and session code before clicking **Start next session**.
 
 The setup screen is a supervised control, not authenticated access. Participants must not
 operate setup or handoff controls. This app stores only the current session; clicking
